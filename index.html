@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AVL Tree Visualizer</title>
+
+<style>
+body {
+    margin: 0;
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(120deg,#1e3c72,#2a5298);
+    color: #fff;
+}
+
+h1 {
+    text-align: center;
+    margin: 10px;
+}
+
+.container {
+    display: flex;
+    height: calc(100vh - 60px);
+}
+
+/* LEFT */
+.left {
+    flex: 3;
+    padding: 15px;
+}
+
+.controls {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.control-box {
+    background: rgba(255,255,255,0.15);
+    padding: 10px;
+    border-radius: 10px;
+    text-align: center;
+}
+
+input {
+    width: 80px;
+    padding: 5px;
+    border-radius: 5px;
+    border: none;
+    outline: none;
+}
+
+button {
+    margin-top: 5px;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    background: #00e5ff;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #1de9b6;
+}
+
+canvas {
+    background: #0f172a;
+    border-radius: 15px;
+    width: 100%;
+    height: 400px;
+}
+
+.traversals {
+    margin-top: 10px;
+    text-align: center;
+}
+
+.traversals button {
+    margin: 5px;
+}
+
+.output {
+    margin-top: 5px;
+    background: rgba(0,0,0,0.4);
+    padding: 8px;
+    border-radius: 10px;
+}
+
+/* RIGHT */
+.right {
+    flex: 1;
+    background: rgba(0,0,0,0.35);
+    padding: 10px;
+    overflow-y: auto;
+}
+
+.history-item {
+    background: rgba(255,255,255,0.1);
+    padding: 8px;
+    margin-bottom: 6px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🌳 AVL Tree Visualization</h1>
+
+<div class="container">
+
+<div class="left">
+
+<div class="controls">
+    <div class="control-box">
+        <div>Insert</div>
+        <input type="number" id="insertVal">
+        <br>
+        <button onclick="insert()">Insert</button>
+    </div>
+
+    <div class="control-box">
+        <div>Search</div>
+        <input type="number" id="searchVal">
+        <br>
+        <button onclick="search()">Search</button>
+    </div>
+
+    <div class="control-box">
+        <div>Delete</div>
+        <input type="number" id="deleteVal">
+        <br>
+        <button onclick="remove()">Delete</button>
+    </div>
+</div>
+
+<canvas id="canvas" width="1000" height="400"></canvas>
+
+<div class="traversals">
+    <button onclick="showTraversal('in')">Inorder</button>
+    <button onclick="showTraversal('pre')">Preorder</button>
+    <button onclick="showTraversal('post')">Postorder</button>
+</div>
+
+<div class="output" id="output"></div>
+
+</div>
+
+<div class="right" id="history">
+    <h3>📜 History</h3>
+</div>
+
+</div>
+
+<script>
+class Node {
+    constructor(val) {
+        this.val = val;
+        this.left = null;
+        this.right = null;
+        this.height = 1;
+        this.x = 0;
+        this.y = 0;
+        this.highlight = false;
+    }
+}
+
+let root = null;
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const historyDiv = document.getElementById("history");
+
+function log(msg) {
+    const div = document.createElement("div");
+    div.className = "history-item";
+    div.innerText = msg;
+    historyDiv.appendChild(div);
+    historyDiv.scrollTop = historyDiv.scrollHeight;
+}
+
+function height(n) {
+    return n ? n.height : 0;
+}
+
+function balance(n) {
+    return n ? height(n.left) - height(n.right) : 0;
+}
+
+function rotateRight(y) {
+    log("Right Rotation on " + y.val);
+    let x = y.left;
+    let T2 = x.right;
+    x.right = y;
+    y.left = T2;
+    y.height = Math.max(height(y.left), height(y.right)) + 1;
+    x.height = Math.max(height(x.left), height(x.right)) + 1;
+    return x;
+}
+
+function rotateLeft(x) {
+    log("Left Rotation on " + x.val);
+    let y = x.right;
+    let T2 = y.left;
+    y.left = x;
+    x.right = T2;
+    x.height = Math.max(height(x.left), height(x.right)) + 1;
+    y.height = Math.max(height(y.left), height(y.right)) + 1;
+    return y;
+}
+
+function insertNode(node, val) {
+    if (!node) {
+        log("Inserted " + val);
+        return new Node(val);
+    }
+
+    if (val < node.val)
+        node.left = insertNode(node.left, val);
+    else if (val > node.val)
+        node.right = insertNode(node.right, val);
+    else return node;
+
+    node.height = 1 + Math.max(height(node.left), height(node.right));
+    let bf = balance(node);
+
+    if (bf > 1 && val < node.left.val) return rotateRight(node);
+    if (bf < -1 && val > node.right.val) return rotateLeft(node);
+    if (bf > 1 && val > node.left.val) {
+        node.left = rotateLeft(node.left);
+        return rotateRight(node);
+    }
+    if (bf < -1 && val < node.right.val) {
+        node.right = rotateRight(node.right);
+        return rotateLeft(node);
+    }
+    return node;
+}
+
+function insert() {
+    const v = Number(insertVal.value);
+    if (isNaN(v)) return;
+    root = insertNode(root, v);
+    draw();
+}
+
+function searchNode(node, val) {
+    if (!node) {
+        log("Search failed. Not found.");
+        return false;
+    }
+    node.highlight = true;
+    draw();
+    if (val === node.val) {
+        log("Found " + val);
+        return true;
+    }
+    return val < node.val ? searchNode(node.left, val) : searchNode(node.right, val);
+}
+
+function search() {
+    clearHighlights(root);
+    searchNode(root, Number(searchVal.value));
+}
+
+function minValue(node) {
+    while (node.left) node = node.left;
+    return node;
+}
+
+function deleteNode(node, val) {
+    if (!node) return node;
+
+    if (val < node.val) node.left = deleteNode(node.left, val);
+    else if (val > node.val) node.right = deleteNode(node.right, val);
+    else {
+        log("Deleted " + val);
+        if (!node.left || !node.right)
+            node = node.left || node.right;
+        else {
+            let temp = minValue(node.right);
+            node.val = temp.val;
+            node.right = deleteNode(node.right, temp.val);
+        }
+    }
+    if (!node) return node;
+
+    node.height = 1 + Math.max(height(node.left), height(node.right));
+    let bf = balance(node);
+
+    if (bf > 1 && balance(node.left) >= 0) return rotateRight(node);
+    if (bf > 1 && balance(node.left) < 0) {
+        node.left = rotateLeft(node.left);
+        return rotateRight(node);
+    }
+    if (bf < -1 && balance(node.right) <= 0) return rotateLeft(node);
+    if (bf < -1 && balance(node.right) > 0) {
+        node.right = rotateRight(node.right);
+        return rotateLeft(node);
+    }
+    return node;
+}
+
+function remove() {
+    root = deleteNode(root, Number(deleteVal.value));
+    draw();
+}
+
+function clearHighlights(node) {
+    if (!node) return;
+    node.highlight = false;
+    clearHighlights(node.left);
+    clearHighlights(node.right);
+}
+
+function draw() {
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    position(root, canvas.width/2, 40, canvas.width/4);
+    drawNode(root);
+}
+
+function position(node, x, y, gap) {
+    if (!node) return;
+    node.x = x;
+    node.y = y;
+    position(node.left, x-gap, y+70, gap/1.8);
+    position(node.right, x+gap, y+70, gap/1.8);
+}
+
+function drawNode(node) {
+    if (!node) return;
+
+    if (node.left) drawLine(node, node.left);
+    if (node.right) drawLine(node, node.right);
+
+    ctx.beginPath();
+    ctx.fillStyle = node.highlight ? "#ff5252" : "#00e5ff";
+    ctx.arc(node.x, node.y, 20, 0, Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle = "#000";
+    ctx.textAlign = "center";
+    ctx.font = "14px bold";
+    ctx.fillText(node.val, node.x, node.y+4);
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "10px";
+    ctx.fillText("BF:"+balance(node), node.x, node.y+30);
+
+    drawNode(node.left);
+    drawNode(node.right);
+}
+
+function drawLine(p,c) {
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+}
+
+function showTraversal(type) {
+    let res = [];
+    traverse(root,type,res);
+    output.innerText = type.toUpperCase()+" : "+res.join(" ");
+    log(type.toUpperCase()+" traversal: "+res.join(" "));
+}
+
+function traverse(n,t,res) {
+    if (!n) return;
+    if (t==="pre") res.push(n.val);
+    traverse(n.left,t,res);
+    if (t==="in") res.push(n.val);
+    traverse(n.right,t,res);
+    if (t==="post") res.push(n.val);
+}
+</script>
+
+</body>
+</html>
